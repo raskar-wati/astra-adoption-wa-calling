@@ -5,6 +5,7 @@ import { Sidebar } from './components/Sidebar';
 import { ChatList } from './components/ChatList';
 import { ContactInfo } from './components/ContactInfo';
 import { ChatInterface } from './components/ChatInterface';
+import { HandoffNoteCard } from './components/AiActivity';
 import { Settings } from './components/Settings';
 import { DateFilter, DateRange } from './components/DateFilter';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from './components/ui/resizable';
@@ -12,6 +13,11 @@ import { CallWidget } from './components/CallWidget';
 import { ScorecardBuilder } from './components/scorecard/ScorecardBuilder';
 import { VoipDialer } from './components/VoipDialer';
 import { AstraAdoptionProvider, useAstraAdoption } from './lib/AstraAdoptionContext';
+import { AiInboxProvider, agentIsDisabled, useAiInbox } from './lib/AiInboxContext';
+import { AI_AGENTS, AiConversation, assigneeName, lastCustomerFacingText } from './lib/aiInbox';
+import { AiConversationTimeline } from './components/AiConversationTimeline';
+import { AiStatusStrip } from './components/AiStatusStrip';
+import { AssigneeMenu } from './components/AssigneeMenu';
 import { AstraNudgeModal } from './components/AstraNudgeModal';
 import { AstraDevSwitcher } from './components/AstraDevSwitcher';
 import { AstraConversation } from './components/AstraConversation';
@@ -216,6 +222,38 @@ const CONTACT_INFO: Record<string, ContactInfoData> = {
   }
 };
 
+/** An AI-inbox conversation in the shape the list row reads, with its AI state. */
+function toListChat(c: AiConversation) {
+  return {
+    id: c.id,
+    name: c.name,
+    avatar: c.name.split(' ').map((n) => n[0]).join(''),
+    // A handed-over conversation previews the reason, not the last message (R1.4).
+    lastMessage: lastCustomerFacingText(c),
+    timestamp: c.lastAt,
+    date: new Date(),
+    status: 'Open' as const,
+    channel: 'WhatsApp' as const,
+    isOnline: false,
+    unread: c.unread,
+    category: 'sales',
+    assigneeName: assigneeName(c.assignee),
+    assigneeIsAi: c.assignee.kind === 'ai',
+    aiTag: c.aiState === 'handling' ? 'handling' as const : c.aiState === 'handedOver' ? 'handedOver' as const : undefined,
+    aiTouched: c.aiTouched,
+  };
+}
+
+/** The header's assignee: the agent with an AI label, or the team it was handed to. */
+function headerAssignee(c: AiConversation, agentDisabled: boolean, onAssign: Parameters<typeof AssigneeMenu>[0]['onAssign']) {
+  const menu = <AssigneeMenu onAssign={onAssign} />;
+  if (c.assignee.kind === 'ai') {
+    const disabled = agentIsDisabled(c, agentDisabled);
+    return { name: AI_AGENTS[c.assignee.agentId].name, subtitle: disabled ? 'Turned off in Astra' : 'Handling this conversation', isAi: true, menu };
+  }
+  return { name: c.assignee.name, subtitle: 'Available', menu };
+}
+
 function TeamInbox() {
   const {
     page, setPage, iteration, segment, lowPickup, afterHours, requestNudge, pendingChannel, clearPendingChannel,
@@ -285,9 +323,31 @@ function TeamInbox() {
     rcs: CHATS.filter(c => c.channel === 'RCS').length
   }), []);
 
-  const selectedChat = selectedChatId ? CHATS.find(c => c.id === selectedChatId) : null;
+  // --- "Wati shows what Astra is doing" (demo page "AI handoff") ------------
+  // The same list, conversation and contact panel, fed by the AI inbox: who's
+  // handling each conversation, the agent's activity and the handoff note.
+  const aiInbox = useAiInbox();
+  const handoffPage = page === 'handoff';
+  const aiChats = useMemo(() => aiInbox.conversations.map(toListChat), [aiInbox.conversations]);
+  const aiViewFilters = [
+    { name: 'Handed over by AI', count: aiInbox.conversations.filter((c) => c.aiState === 'handedOver').length },
+    { name: 'AI handling', count: aiInbox.conversations.filter((c) => c.aiState === 'handling').length },
+  ];
+  const aiListChats = aiChats.filter((chat) => {
+    const c = aiInbox.conversations.find((x) => x.id === chat.id)!;
+    if (selectedFilter === 'Handed over by AI') return c.aiState === 'handedOver';
+    if (selectedFilter === 'AI handling') return c.aiState === 'handling';
+    return true;
+  });
+  const aiConversation = aiInbox.conversations.find((c) => c.id === aiInbox.selectedId);
+
+  const selectedChat = handoffPage
+    ? aiChats.find((c) => c.id === aiInbox.selectedId) ?? null
+    : selectedChatId ? CHATS.find(c => c.id === selectedChatId) : null;
   const messages = selectedChatId ? MESSAGES[selectedChatId] || [] : [];
-  const contactInfo = selectedChatId ? CONTACT_INFO[selectedChatId] : null;
+  const contactInfo = handoffPage && aiConversation
+    ? { name: aiConversation.name, phoneNumber: aiConversation.phone, displayName: aiConversation.name, username: '—', source: 'WhatsApp', attributes: {} as ContactInfoData['attributes'] }
+    : selectedChatId ? CONTACT_INFO[selectedChatId] : null;
 
   // VoIP is an independent channel with its own center + contact panels.
   const isVoip = selectedChannel === 'VoIP';
@@ -320,6 +380,7 @@ function TeamInbox() {
   };
 
   const handleSelectChat = (chat: any) => {
+    if (handoffPage) { aiInbox.select(chat.id); return; }
     setSelectedChatId(chat.id);
     // Leaving a call record — return to the messages view
     setSelectedCallId(undefined);
@@ -350,11 +411,12 @@ function TeamInbox() {
       <TopNavigation />
       <div className="flex flex-1 min-h-0">
       <SideNavigation
-        active={selectedView === 'settings' ? 'settings' : page === 'analytics' ? 'analytics' : 'inbox'}
+        active={selectedView === 'settings' ? 'settings' : 'inbox'}
         onNavigate={(m) => {
           if (m === 'settings') setSelectedView('settings');
-          if (m === 'analytics') { setSelectedView('home'); setPage('analytics'); }
-          if (m === 'inbox') { setSelectedView('home'); setPage('inbox'); }
+          // This branch demos the AI handoff inbox only; the Team Inbox and
+          // Analytics nudge pages belong to another requirement.
+          if (m === 'inbox') { setSelectedView('home'); setPage('handoff'); }
         }}
       />
       <div className="flex flex-1 min-w-0 mr-[8px] bg-white border border-b-0 border-[#e7e9e8] rounded-t-[8px] overflow-hidden">
@@ -375,6 +437,7 @@ function TeamInbox() {
         onSettingsClick={() => setSelectedView('settings')}
         onOpenScorecardBuilder={() => setShowScorecardBuilder(true)}
         onOpenVoipDialer={() => { setVoipDialerNumber(''); setShowVoipDialer(true); }}
+        extraFilters={handoffPage ? aiViewFilters : undefined}
       />
 
       {/* Main Content */}
@@ -389,7 +452,7 @@ function TeamInbox() {
             <ResizablePanel defaultSize={25} minSize={20} maxSize={35}>
               <div className="h-full flex flex-col bg-white border-r border-gray-200">
                 <ChatList
-                  chats={filteredChats}
+                  chats={handoffPage ? aiListChats : filteredChats}
                   selectedChat={selectedChat!}
                   onSelectChat={handleSelectChat}
                   isSidebarCollapsed={isSidebarCollapsed}
@@ -417,6 +480,31 @@ function TeamInbox() {
               ) : selectedChannel === 'WhatsApp Calls' && astraPageOpen ? (
                 // Keyed on segment so switching customer restarts the thread with their numbers.
                 <AstraConversation key={segment} />
+              ) : handoffPage && aiConversation && selectedChat ? (
+                <ChatInterface
+                  key={aiConversation.id}
+                  selectedChat={selectedChat}
+                  messages={[]}
+                  assignee={headerAssignee(aiConversation, aiInbox.agentDisabled, (to) => aiInbox.assign(aiConversation.id, to))}
+                  timeline={<AiConversationTimeline conversation={aiConversation} />}
+                  summaryTop={aiConversation.timeline
+                    .filter((t): t is Extract<typeof t, { kind: 'handoffNote' }> => t.kind === 'handoffNote')
+                    .reverse()
+                    .map((t) => <div key={t.id} className="w-full"><HandoffNoteCard note={t.note} collapsible /></div>)}
+                  replyBoxStrip={
+                    <AiStatusStrip
+                      conversation={aiConversation}
+                      agentDisabled={agentIsDisabled(aiConversation, aiInbox.agentDisabled)}
+                      onTakeOver={() => aiInbox.takeOver(aiConversation.id)}
+                    />
+                  }
+                  onSendMessage={(text) => aiInbox.sendReply(aiConversation.id, text)}
+                  onSendNote={(text) => aiInbox.sendNote(aiConversation.id, text)}
+                  onToggleContactInfo={() => {}}
+                  isContactInfoVisible={true}
+                  isMobile={false}
+                  onStartCall={handleStartCall}
+                />
               ) : selectedChat ? (
                 <ChatInterface
                   selectedChat={selectedChat}
@@ -446,6 +534,7 @@ function TeamInbox() {
                 <ContactInfo
                   contact={contactInfo}
                   chatId={selectedChatId!}
+                  attributeList={handoffPage ? aiConversation?.fields : undefined}
                 />
               ) : (
                 <div className="h-full flex items-center justify-center bg-gray-50 border-l border-gray-200">
@@ -503,7 +592,9 @@ function TeamInbox() {
 export default function App() {
   return (
     <AstraAdoptionProvider>
-      <TeamInbox />
+      <AiInboxProvider>
+        <TeamInbox />
+      </AiInboxProvider>
     </AstraAdoptionProvider>
   );
 }

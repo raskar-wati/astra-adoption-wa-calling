@@ -378,6 +378,7 @@ export function ChatList({
     ? ['All', 'Missed', 'Incoming']
     : isVoipCalls
     ? ['All', 'Incoming', 'Outgoing', 'Missed']
+    // "AI": every conversation an AI agent has worked in (Wati × Astra, R1.5)
     : ['All', 'Open', 'Unread'];
 
   // Focus search input when search is expanded
@@ -468,6 +469,8 @@ export function ChatList({
         return chat.status === 'Open';
       case 'Unread':
         return chat.unread;
+      case 'AI':
+        return (chat as any).aiTouched;
       default:
         return true;
     }

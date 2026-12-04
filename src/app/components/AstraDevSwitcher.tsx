@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FlaskConical, ChevronDown, RotateCcw, ArrowRight } from 'lucide-react';
 import { useAstraAdoption } from '../lib/AstraAdoptionContext';
+import { useAiInbox } from '../lib/AiInboxContext';
 import {
   AdoptionIteration,
   AnalyticsIteration,
@@ -29,6 +30,7 @@ const STATUSES: { value: AstraStatus; label: string }[] = [
 const PAGES: { value: DemoPage; label: string }[] = [
   { value: 'inbox', label: 'Team Inbox' },
   { value: 'analytics', label: 'Analytics' },
+  { value: 'handoff', label: 'AI handoff' },
 ];
 
 const ITERATIONS: { value: AdoptionIteration; label: string }[] = [
@@ -110,6 +112,7 @@ export function AstraDevSwitcher() {
     segment, status, profile,
     setSegment, setStatus, showSurface, showCallLog, resetNudgeHistory,
   } = useAstraAdoption();
+  const aiInbox = useAiInbox();
 
   if (!open) {
     return (
@@ -118,9 +121,11 @@ export function AstraDevSwitcher() {
         className="fixed bottom-4 left-4 z-40 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-black text-white text-[12px] font-medium shadow-lg hover:bg-neutral-800 transition-colors"
       >
         <FlaskConical className="w-3.5 h-3.5" />
-        Segment {segment} · {page === 'analytics'
-          ? `Analytics ${ANALYTICS_ITERATIONS.find((it) => it.value === analyticsIteration)!.label}`
-          : ITERATIONS.find((it) => it.value === iteration)!.label}
+        {page === 'handoff'
+          ? 'AI handoff'
+          : `Segment ${segment} · ${page === 'analytics'
+            ? `Analytics ${ANALYTICS_ITERATIONS.find((it) => it.value === analyticsIteration)!.label}`
+            : ITERATIONS.find((it) => it.value === iteration)!.label}`}
       </button>
     );
   }
@@ -142,23 +147,52 @@ export function AstraDevSwitcher() {
       </button>
 
       <div className="p-3 space-y-3 max-h-[72vh] overflow-y-auto">
-        <Segmented label="Page" value={page} options={PAGES} onChange={setPage} />
+        {/* AI handoff: the Wati × Astra inbox. Its own journey, no segments or nudges. */}
+        {page === 'handoff' && (
+          <>
+            <div>
+              <p className="text-white/40 mb-1">Show</p>
+              <div className="-mx-2">
+                <SurfaceLink name="Play the journey live" onClick={go(aiInbox.playJourney)} />
+                <SurfaceLink name="AI handling" onClick={go(aiInbox.showHandling)} />
+                <SurfaceLink name="Handed over to Sales" onClick={go(aiInbox.showHandedOver)} />
+                <SurfaceLink name="Taken over by you" onClick={go(aiInbox.showTakenOver)} />
+              </div>
+            </div>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-white/80">Booking agent turned off</span>
+              <input
+                type="checkbox"
+                checked={aiInbox.agentDisabled}
+                onChange={(e) => aiInbox.setAgentDisabled(e.target.checked)}
+                className="accent-white"
+              />
+            </label>
+            <button
+              onClick={aiInbox.reset}
+              className="inline-flex items-center gap-1 text-white/40 hover:text-white transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Reset conversations
+            </button>
+          </>
+        )}
 
-        {page === 'inbox' ? (
+        {page === 'handoff' ? null : page === 'inbox' ? (
           <Segmented label="Approach" value={iteration} options={ITERATIONS} onChange={setIteration} />
         ) : (
           <Segmented label="Approach" value={analyticsIteration} options={ANALYTICS_ITERATIONS} onChange={setAnalyticsIteration} />
         )}
 
-        <Segmented
+        {page !== 'handoff' && <Segmented
           label="Customer"
           value={segment}
           options={SEGMENTS.map((s) => ({ value: s, label: `Segment ${s}` }))}
           onChange={setSegment}
           caption={`${profile.name} · ${Math.round(pickupRate(profile) * 100)}% pickup`}
-        />
+        />}
 
-        {(page === 'analytics' || iteration !== 3) && (
+        {(page === 'analytics' || (page === 'inbox' && iteration !== 3)) && (
           <Segmented label="Astra" value={status} options={STATUSES} onChange={setStatus} />
         )}
 

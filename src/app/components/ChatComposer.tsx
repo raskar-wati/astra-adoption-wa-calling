@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ClipboardPen } from 'lucide-react';
 import svgPaths from '../imports/svg-mgoudhpi27';
 import Messenger from '../imports/Messenger';
 
@@ -409,6 +410,10 @@ interface ChatComposerProps {
   /** Shown on the channel line above the input; omit to hide that line. */
   phoneNumber?: string;
   placeholder?: string;
+  /** One line attached to the top of the reply box (e.g. who's handling the conversation). */
+  strip?: React.ReactNode;
+  /** When given, the box offers Reply and Note; notes stay internal to the team. */
+  onSendNote?: (note: string) => void;
 }
 
 export function ChatComposer({
@@ -416,12 +421,17 @@ export function ChatComposer({
   onSend,
   phoneNumber,
   placeholder = 'Type your message here or press "/" key for quick replies',
+  strip,
+  onSendNote,
 }: ChatComposerProps) {
   const [message, setMessage] = useState('');
+  const [mode, setMode] = useState<'reply' | 'note'>('reply');
+  const noting = mode === 'note' && !!onSendNote;
 
   const handleSendMessage = () => {
     if (message.trim()) {
-      onSend(message.trim());
+      if (noting) onSendNote!(message.trim());
+      else onSend(message.trim());
       setMessage('');
     }
   };
@@ -433,49 +443,73 @@ export function ChatComposer({
     }
   };
 
-  const showChannelLine =
-    phoneNumber && channel !== 'Instagram' && channel !== 'Messenger' && channel !== 'SMS' && channel !== 'RCS';
-
   return (
-    <div className="flex-shrink-0 bg-white border-t border-gray-100">
-      {/* Channel Header */}
-      <div className="bg-white relative rounded-tl-[8px] rounded-tr-[8px] shrink-0 w-full border-b border-gray-100">
-        <div className="flex flex-row items-end relative size-full">
-          {showChannelLine && (
-            <div className="flex flex-row gap-2.5 items-end p-[8px] relative w-full">
-              <div className="flex flex-row gap-1 items-center">
-                <BackArrow />
-                <div className="flex flex-row gap-1 items-center">
-                  <ChannelIndicator channel={channel} />
-                  <div className="font-['Inter:Regular',_sans-serif] font-normal text-[#848a86] text-[12px] leading-[16px]">
-                    {phoneNumber}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+    <div className="flex-shrink-0 bg-white px-[16px] pb-[16px] pt-[8px]">
+      {/* The AI status peeks out from behind the reply box's top edge. */}
+      {strip && (
+        <div className="relative z-0 -mb-[10px] mx-[12px] empty:hidden rounded-t-[10px] border border-b-0 border-[#e7e9e8] bg-[#f6f7f6] px-[12px] pt-[6px] pb-[16px]">
+          {strip}
         </div>
-      </div>
-
+      )}
+      <div className={`relative z-10 rounded-[12px] border transition-colors ${noting ? 'border-[#f1e3a6] bg-[#fdf2c4]' : 'border-[#e7e9e8] bg-white'}`}>
       {/* Text Input and Action Buttons */}
       <div className="p-4">
         <div className="flex flex-col gap-2">
-          <div className="flex items-end space-x-2">
-            <div className="flex-1">
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                onKeyPress={handleKeyPress}
-                placeholder={placeholder}
-                className="w-full px-3 py-2 rounded-lg resize-none focus:outline-none bg-gray-50"
-                rows={1}
-                style={{ minHeight: '40px', maxHeight: '120px' }}
-              />
+          {onSendNote && (
+            <div className={`flex gap-[2px] p-[2px] w-fit rounded-[6px] text-[13px] ${noting ? 'bg-black/[0.04]' : 'bg-[#f6f7f6]'}`}>
+              {(['reply', 'note'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode(m)}
+                  className={`px-[10px] py-[3px] rounded-[4px] transition-colors ${
+                    mode === m ? 'bg-white text-[#1b1d1c] shadow-[0_1px_2px_rgba(0,0,0,0.06)]' : 'text-[#505451] hover:text-[#1b1d1c]'
+                  }`}
+                >
+                  {m === 'reply' ? 'Reply' : 'Note'}
+                </button>
+              ))}
             </div>
+          )}
+          <div className="relative">
+            <textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              onKeyPress={handleKeyPress}
+              placeholder={noting ? undefined : placeholder}
+              aria-label={noting ? 'Write a note, @ to mention a team member' : undefined}
+              className="w-full px-0 py-[6px] bg-transparent resize-none focus:outline-none text-[14px] leading-[20px] placeholder:text-[#a3a8a5]"
+              rows={1}
+              style={{ minHeight: '32px', maxHeight: '120px' }}
+            />
+            {/* Note placeholder, with the @ shown as a key. */}
+            {noting && !message && (
+              <p className="pointer-events-none absolute left-0 top-[6px] flex items-center gap-[4px] text-[14px] leading-[20px] text-[#a3a8a5]">
+                Write a note,
+                <span className="inline-flex items-center justify-center h-[20px] min-w-[20px] px-[4px] rounded-[4px] bg-white text-[#505451] text-[13px] shadow-[0_1px_0_rgba(0,0,0,0.12)]">@</span>
+                to mention a team member
+              </p>
+            )}
           </div>
 
-          <ActionButtons onSendMessage={handleSendMessage} message={message} channel={channel} />
+          {noting ? (
+            // A note is internal: no templates, attachments or channel send.
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleSendMessage}
+                disabled={!message.trim()}
+                className="inline-flex items-center gap-[6px] rounded-[6px] bg-[#23a455] px-[12px] py-[6px] text-[14px] font-semibold text-white hover:bg-[#1e9149] disabled:opacity-60"
+              >
+                <ClipboardPen className="size-[15px]" />
+                Add Note
+              </button>
+            </div>
+          ) : (
+            <ActionButtons onSendMessage={handleSendMessage} message={message} channel={channel} />
+          )}
         </div>
+      </div>
       </div>
     </div>
   );

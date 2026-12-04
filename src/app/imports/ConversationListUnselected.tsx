@@ -4,6 +4,7 @@ import clsx from "clsx";
 import Container1 from "./Container";
 import MessengerContainer from "./Container-4033-259";
 import SMSContainer from "./Container-4050-541";
+import { AstraLogo } from "../components/AstraLogo";
 
 interface ConversationProps {
   chat: {
@@ -17,6 +18,11 @@ interface ConversationProps {
     isOnline: boolean;
     unread: boolean;
     category: string;
+    /** Who it's assigned to; defaults to the export's John Melvis. */
+    assigneeName?: string;
+    assigneeIsAi?: boolean;
+    /** AI state for the list (PRD R1.4): a blue or orange tag, and the handover reason as the preview. */
+    aiTag?: 'handling' | 'handedOver';
   };
   isSelected: boolean;
   onClick: () => void;
@@ -165,13 +171,17 @@ function HeadsetIcon() {
   );
 }
 
-function AgentStatus({ agentName }: { agentName: string }) {
+function AgentStatus({ agentName, isAi }: { agentName: string; isAi?: boolean }) {
   return (
     <Wrapper1>
       <div className="flex items-center justify-center relative shrink-0">
-        <div className="flex-none rotate-[180deg] scale-y-[-100%]">
-          <HeadsetIcon />
-        </div>
+        {isAi ? (
+          <AstraLogo className="size-[13px]" variant="brand" />
+        ) : (
+          <div className="flex-none rotate-[180deg] scale-y-[-100%]">
+            <HeadsetIcon />
+          </div>
+        )}
       </div>
       <div className="font-['Inter:Regular',_sans-serif] font-medium leading-[0] not-italic relative shrink-0 text-[#888888] text-[12px] text-nowrap text-right">
         <p className="block leading-[20px] whitespace-pre">{agentName}</p>
@@ -180,7 +190,7 @@ function AgentStatus({ agentName }: { agentName: string }) {
   );
 }
 
-function ChatItemName({ name, agentName }: { name: string; agentName: string }) {
+function ChatItemName({ name, agentName, isAi }: { name: string; agentName: string; isAi?: boolean }) {
   return (
     <div className="relative shrink-0" data-name="Chat Item Name">
       <div className="box-border content-stretch flex flex-row gap-2.5 items-center justify-start p-0 relative">
@@ -212,19 +222,21 @@ function ChatItemName({ name, agentName }: { name: string; agentName: string }) 
             </div>
           </div>
         </div>
-        <AgentStatus agentName={agentName} />
+        <AgentStatus agentName={agentName} isAi={isAi} />
       </div>
     </div>
   );
 }
 
-function MessagePreview({ message, name }: { message: string; name: string }) {
+function MessagePreview({ message, name, agentName = 'John Melvis', isAi }: {
+  message: string; name: string; agentName?: string; isAi?: boolean;
+}) {
   return (
     <div className="relative shrink-0 w-full">
       <div className="box-border content-stretch flex flex-col gap-0.5 items-start justify-start p-0 relative w-full">
         <div className="relative shrink-0 w-full">
           <div className="box-border content-stretch flex flex-row gap-[138px] items-center justify-start p-0 relative w-full">
-            <ChatItemName name={name} agentName="John Melvis" />
+            <ChatItemName name={name} agentName={agentName} isAi={isAi} />
           </div>
         </div>
         <div className="font-['Inter:Regular',_sans-serif] font-normal leading-[0] not-italic overflow-ellipsis overflow-hidden relative shrink-0 text-[#333333] text-[14px] text-left text-nowrap w-full">
@@ -268,7 +280,9 @@ function TimeAndStatus({ status, timestamp }: { status: string; timestamp: strin
   return (
     <div className="relative shrink-0 w-full">
       <div className="box-border content-stretch flex flex-row items-center justify-between p-0 relative w-full">
-        <StatusLabel status={status} />
+        <div className="flex items-center gap-[6px] min-w-0">
+          <StatusLabel status={status} />
+        </div>
         <div className="font-['Inter:Regular',_sans-serif] font-normal leading-[0] not-italic relative shrink-0 text-[#a1a1a1] text-[12px] text-nowrap text-right">
           <p className="block leading-[16px] whitespace-pre">{timestamp}</p>
         </div>
@@ -375,7 +389,12 @@ function ChatDetails({ chat, selectedChannel }: { chat: ConversationProps['chat'
   return (
     <div className="basis-0 grow min-h-px min-w-px relative shrink-0">
       <div className="box-border content-stretch flex flex-col gap-1.5 items-start justify-start p-0 relative w-full">
-        <MessagePreview message={chat.lastMessage} name={chat.name} />
+        <MessagePreview
+          message={chat.lastMessage}
+          name={chat.name}
+          agentName={chat.assigneeName}
+          isAi={chat.assigneeIsAi}
+        />
         <TimeAndStatus status={chat.status} timestamp={chat.timestamp} />
         <ChannelFooter category={chat.category} selectedChannel={selectedChannel} />
       </div>

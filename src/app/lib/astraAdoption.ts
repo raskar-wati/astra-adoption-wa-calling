@@ -40,7 +40,7 @@ export type AdoptionIteration = 1 | 2 | 3 | 4;
 
 // Which product page the demo is on. Team Inbox holds every approach built so
 // far; Analytics is the WhatsApp Calls Analytics page.
-export type DemoPage = 'inbox' | 'analytics';
+export type DemoPage = 'inbox' | 'analytics' | 'handoff';
 
 // Approaches for the Analytics page, each opening the Astra pop-up:
 // 1. a missed-calls banner at the top of the page that names Astra;

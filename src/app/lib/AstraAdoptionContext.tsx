@@ -101,7 +101,7 @@ interface AstraAdoptionValue {
 const AstraAdoptionCtx = createContext<AstraAdoptionValue | null>(null);
 
 export function AstraAdoptionProvider({ children }: React.PropsWithChildren<{}>) {
-  const [page, setPage] = useState<DemoPage>('inbox');
+  const [page, setPage] = useState<DemoPage>('handoff');
   const [analyticsIteration, setAnalyticsIteration] = useState<AnalyticsIteration>(1);
   const [iteration, setIterationState] = useState<AdoptionIteration>(1);
   const [segment, setSegmentState] = useState<WorkspaceSegment>(3);

@@ -49,6 +49,8 @@ interface SidebarProps {
   onSettingsClick?: () => void;
   onOpenScorecardBuilder?: () => void;
   onOpenVoipDialer?: () => void;
+  /** Views shown right after Unassigned, with live counts (e.g. "Handed over by AI"). */
+  extraFilters?: { name: string; count: number }[];
 }
 
 export function Sidebar({ 
@@ -63,6 +65,7 @@ export function Sidebar({
   onSettingsClick,
   onOpenScorecardBuilder,
   onOpenVoipDialer,
+  extraFilters = [],
 }: SidebarProps) {
   // Channel-specific popover states
   const [isWhatsAppPopoverOpen, setIsWhatsAppPopoverOpen] = useState(false);
@@ -97,6 +100,7 @@ export function Sidebar({
     { name: 'Active Chats', count: 12 },
     { name: 'Assigned to me', count: 0 },
     { name: 'Unassigned', count: 5 },
+    ...extraFilters,
     { name: 'Favourites', count: 1 }
   ];
 

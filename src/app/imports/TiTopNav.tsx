@@ -1,8 +1,25 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import svgPaths from "./svg-5o8i9q23ce";
 import Panel from './Panel';
+import { AstraLogo } from '../components/AstraLogo';
+
+/**
+ * Who the conversation is assigned to, when the caller knows. Without it the
+ * header shows the export's default teammate (John Melvis, Available).
+ */
+export interface HeaderAssignee {
+  name: string;
+  subtitle: string;
+  /** An AI agent: the Astra mark replaces the headset and an "AI agent" label follows the name. */
+  isAi?: boolean;
+  /** Replaces the plain chevron with a working assignee dropdown. */
+  menu?: React.ReactNode;
+}
+
+const AssigneeCtx = createContext<HeaderAssignee | undefined>(undefined);
 
 interface TiTopNavProps {
+  assignee?: HeaderAssignee;
   onToggleContactInfo?: () => void;
   isContactInfoVisible?: boolean;
   selectedChat?: {
@@ -72,6 +89,14 @@ function Headset() {
 }
 
 function Agent() {
+  const assignee = useContext(AssigneeCtx);
+  if (assignee?.isAi) {
+    return (
+      <div className="bg-white relative rounded-[25px] shrink-0 size-[38px] flex items-center justify-center border border-[#505451]" data-name="_agent">
+        <AstraLogo className="size-[18px]" variant="brand" />
+      </div>
+    );
+  }
   return (
     <div
       className="bg-[#ffffff] relative rounded-[25px] shrink-0"
@@ -88,6 +113,17 @@ function Agent() {
 }
 
 function Frame1984077390() {
+  const assignee = useContext(AssigneeCtx);
+  if (assignee) {
+    return (
+      <div className="flex items-center gap-[6px]">
+        <p className="font-bold text-[14px] leading-[20px] text-[#333333] whitespace-nowrap">{assignee.name}</p>
+        {assignee.isAi && (
+          <span className="text-[11px] font-medium leading-[16px] text-[#186d38] bg-[#ebf7f0] rounded-full px-[7px]">AI agent</span>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="relative shrink-0">
       <div className="box-border content-stretch flex flex-row gap-1 items-start justify-start p-0 relative">
@@ -110,7 +146,7 @@ function Frame1984077389() {
       <div className="box-border content-stretch flex flex-col items-start justify-start p-0 relative">
         <Frame1984077390 />
         <div className="font-['Inter:Regular',_sans-serif] font-normal leading-[0] not-italic relative shrink-0 text-[#848a86] text-[12px] text-left text-nowrap">
-          <p className="block leading-[16px] whitespace-pre">Available</p>
+          <p className="block leading-[16px] whitespace-pre">{useContext(AssigneeCtx)?.subtitle ?? 'Available'}</p>
         </div>
       </div>
     </div>
@@ -142,6 +178,8 @@ function ChevronDown() {
 }
 
 function AgentSelection() {
+  const assignee = useContext(AssigneeCtx);
+  if (assignee?.menu) return <>{assignee.menu}</>;
   return (
     <div
       className="bg-[#f6f7f6] relative rounded-lg shrink-0"
@@ -434,8 +472,9 @@ function Frame1984077518({ onToggleContactInfo, isContactInfoVisible, selectedCh
   );
 }
 
-export default function TiTopNav({ onToggleContactInfo, isContactInfoVisible, selectedChat, onStartCall }: TiTopNavProps = {}) {
+export default function TiTopNav({ assignee, onToggleContactInfo, isContactInfoVisible, selectedChat, onStartCall }: TiTopNavProps = {}) {
   return (
+    <AssigneeCtx.Provider value={assignee}>
     <div className="bg-[#ffffff] relative size-full" data-name="TI - Top Nav">
       <div className="absolute border-[#e7e9e8] border-[0px_0px_1px] border-solid inset-0 pointer-events-none" />
       <div className="flex flex-row items-center relative size-full">
@@ -445,5 +484,6 @@ export default function TiTopNav({ onToggleContactInfo, isContactInfoVisible, se
         </div>
       </div>
     </div>
+    </AssigneeCtx.Provider>
   );
 }

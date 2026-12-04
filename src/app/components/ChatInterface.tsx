@@ -19,7 +19,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import customerAvatar from 'figma:asset/be6e73766eeaba76cb341f8b59d8f0a454fd2458.png';
-import TiTopNav from '../imports/TiTopNav';
+import TiTopNav, { HeaderAssignee } from '../imports/TiTopNav';
 import svgPathsTab from '../imports/svg-x39h9bo7e8';
 import svgPathsCall from '../imports/svg-tf3l034z87';
 import svgPathsSummary from '../imports/svg-z6zwjmgta2';
@@ -66,6 +66,16 @@ interface ChatInterfaceProps {
   onStartCall?: () => void;
   initialActiveView?: 'messages' | 'summary' | 'transcription' | 'automations';
   initialSelectedCallId?: string;
+  /** Who the conversation is assigned to, for the header. */
+  assignee?: HeaderAssignee;
+  /** A richer thread to show in place of `messages` (e.g. with AI activity in it). */
+  timeline?: React.ReactNode;
+  /** One line attached to the top of the reply box, like the Meta Business Agent hint. */
+  replyBoxStrip?: React.ReactNode;
+  /** When given, the reply box offers an internal Note mode alongside Reply. */
+  onSendNote?: (note: string) => void;
+  /** Shown above the conversation summaries in the Summary tab (e.g. the AI agent's summary). */
+  summaryTop?: React.ReactNode;
 }
 
 // Mock call transcription data
@@ -587,7 +597,12 @@ export function ChatInterface({
   isMobile,
   onStartCall,
   initialActiveView,
-  initialSelectedCallId
+  initialSelectedCallId,
+  assignee,
+  timeline,
+  replyBoxStrip,
+  onSendNote,
+  summaryTop,
 }: ChatInterfaceProps) {
   const [activeView, setActiveView] = useState<'messages' | 'summary' | 'transcription' | 'automations'>(initialActiveView || 'messages');
   const [selectedCallId, setSelectedCallId] = useState<string | undefined>(initialSelectedCallId);
@@ -700,6 +715,7 @@ export function ChatInterface({
       {/* Header */}
       <div className="h-16 flex-shrink-0">
         <TiTopNav 
+          assignee={assignee}
           onToggleContactInfo={onToggleContactInfo}
           isContactInfoVisible={isContactInfoVisible}
           selectedChat={{ id: selectedChat.id, name: selectedChat.name }}
@@ -834,7 +850,7 @@ export function ChatInterface({
         <>
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 min-h-0" style={{ backgroundColor: '#FFFFFF' }}>
-            <div className="space-y-4">
+            {timeline ?? <div className="space-y-4">
               {messages.length > 0 ? (
                 messages.map((msg) => (
                   <div key={msg.id} className={`flex ${msg.sender === 'agent' ? 'justify-end' : 'justify-start'}`}>
@@ -862,15 +878,21 @@ export function ChatInterface({
                 </div>
               )}
               <div ref={messagesEndRef} />
-            </div>
+            </div>}
           </div>
 
           {/* Input Area - Fixed to bottom */}
-          <ChatComposer channel={selectedChat.channel} onSend={onSendMessage} phoneNumber={getPhoneNumber()} />
+          <ChatComposer
+            channel={selectedChat.channel}
+            onSend={onSendMessage}
+            onSendNote={onSendNote}
+            phoneNumber={getPhoneNumber()}
+            strip={replyBoxStrip}
+          />
         </>
       ) : activeView === 'summary' ? (
         <div className="flex-1 overflow-y-auto">
-          <Frame6 />
+          <Frame6 top={summaryTop} />
         </div>
       ) : (
         <CallTranscriptionView 

@@ -1,3 +1,4 @@
+import type React from 'react';
 import svgPaths from "./svg-ezcdxy8puc";
 import { useState } from "react";
 
@@ -224,12 +225,13 @@ function WTableActionsCol() {
   );
 }
 
-export default function Frame6() {
+export default function Frame6({ top }: { top?: React.ReactNode } = {}) {
   const [selectedItem, setSelectedItem] = useState<number | null>(null);
 
   return (
     <div className="bg-white relative size-full">
       <div className="content-stretch flex flex-col gap-[12px] items-start px-[16px] py-[24px] relative size-full">
+        {top}
         <Frame9 isSelected={selectedItem === 1} onClick={() => setSelectedItem(1)} />
         <Frame10 isSelected={selectedItem === 2} onClick={() => setSelectedItem(2)} />
         <WTableActionsCol />

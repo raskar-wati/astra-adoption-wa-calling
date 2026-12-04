@@ -30,7 +30,7 @@ export function ChatBubble({ sender, channel, timestamp, children }: React.Props
   return (
     <div
       className={`max-w-xs lg:max-w-md px-3 lg:px-4 py-2 rounded-lg ${
-        outgoing ? 'text-gray-900 rounded-tr-none' : 'bg-white text-gray-900 border border-gray-200 rounded-tl-none'
+        outgoing ? 'text-gray-900 rounded-tr-none' : 'bg-[#f3f4f3] text-gray-900 rounded-tl-none'
       }`}
       style={outgoing ? { backgroundColor: getChatBubbleColor(channel), color: '#333333' } : {}}
     >

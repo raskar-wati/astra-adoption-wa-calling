@@ -2,6 +2,15 @@ import React, { useState } from 'react';
 import svgPaths from "../imports/svg-igbqms1wb4";
 import clsx from "clsx";
 import imgFlag from "figma:asset/cb2758ed1f7b6efb95b7f6bf90672aac0488acae.png";
+import { AstraLogo } from './AstraLogo';
+import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card';
+
+/** A contact attribute with who last wrote it — an AI agent shows "Set by {agent}" (Wati × Astra, R2.9). */
+export interface ContactAttribute {
+  label: string;
+  value: string;
+  setBy?: { name: string; isAi: boolean; at: string; sessionId?: string; actionId?: string };
+}
 
 interface ContactInfoProps {
   contact: {
@@ -16,6 +25,8 @@ interface ContactInfoProps {
   };
   onClose?: () => void;
   isMobile?: boolean;
+  /** Replaces the sample attributes with real ones, each able to show who set it. */
+  attributeList?: ContactAttribute[];
 }
 
 type BackgroundImage251Props = {
@@ -852,31 +863,93 @@ function ContactDetailsAttributesList() {
   );
 }
 
+/** Opens the AI activity at the action that wrote this attribute, in the thread. */
+function showInConversation(sessionId: string, actionId?: string) {
+  window.dispatchEvent(new CustomEvent('ai-activity-open', { detail: { sessionId, actionId } }));
+  setTimeout(() => document.getElementById(`ai-activity-${sessionId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+}
+
+/** A tiny Astra mark beside a value an agent wrote; hover says who and when. */
+function AiSetMark({ setBy, label }: { setBy: NonNullable<ContactAttribute['setBy']>; label: string }) {
+  const sessionId = setBy.sessionId;
+  return (
+    <HoverCard openDelay={150} closeDelay={100}>
+      <HoverCardTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${label} set by ${setBy.name} at ${setBy.at}`}
+          onClick={sessionId ? () => showInConversation(sessionId, setBy.actionId) : undefined}
+          className="inline-flex shrink-0 items-center justify-center size-[16px] rounded-[4px] hover:bg-[#eef4fd]"
+        >
+          <AstraLogo className="size-[11px]" variant="brand" />
+        </button>
+      </HoverCardTrigger>
+      <HoverCardContent side="left" align="start" className="w-auto max-w-[240px] p-[10px] rounded-[8px]">
+        <p className="flex items-center gap-[6px] text-[12px] leading-[16px] text-[#1b1d1c]">
+          <AstraLogo className="size-[12px]" variant="brand" />
+          <span>Set by <span className="font-medium">{setBy.name}</span> · {setBy.at}</span>
+        </p>
+        {sessionId && (
+          <button
+            type="button"
+            onClick={() => showInConversation(sessionId, setBy.actionId)}
+            className="mt-[6px] text-[12px] leading-[16px] text-[#1b74e3] hover:underline text-left"
+          >
+            View in conversation
+          </button>
+        )}
+      </HoverCardContent>
+    </HoverCard>
+  );
+}
+
+function AttributeRows({ items }: { items: ContactAttribute[] }) {
+  if (items.length === 0) return <p className="text-sm text-muted-foreground">No attributes yet</p>;
+  return (
+    <div className="flex flex-col gap-3 w-full">
+      {items.map((a) => (
+        <div key={a.label} className="flex gap-2 w-full">
+          <label className="w-[110px] shrink-0 text-sm text-muted-foreground break-words">{a.label}</label>
+          {/* The mark flows inline after the value, so it sits on the value's last line. */}
+          <p className="min-w-0 flex-1 text-sm text-foreground break-words">
+            {a.value}
+            {a.setBy?.isAi && <span className="ml-[6px] inline-flex align-[-1px]"><AiSetMark setBy={a.setBy} label={a.label} /></span>}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ContactDetailsAttributes({ 
   isExpanded, 
-  onToggle 
+  onToggle,
+  attributeList,
 }: { 
   isExpanded: boolean; 
   onToggle: () => void; 
+  attributeList?: ContactAttribute[];
 }) {
   return (
     <BackgroundImage180>
       <ContactDetailsAttributesHeader isExpanded={isExpanded} onToggle={onToggle} />
-      {isExpanded && <ContactDetailsAttributesList />}
+      {isExpanded && (attributeList ? <AttributeRows items={attributeList} /> : <ContactDetailsAttributesList />)}
     </BackgroundImage180>
   );
 }
 
 function ContactDetailsAttributesContainer({ 
   isExpanded, 
-  onToggle 
+  onToggle,
+  attributeList,
 }: { 
   isExpanded: boolean; 
   onToggle: () => void; 
+  attributeList?: ContactAttribute[];
 }) {
   return (
     <BackgroundImage15>
-      <ContactDetailsAttributes isExpanded={isExpanded} onToggle={onToggle} />
+      <ContactDetailsAttributes isExpanded={isExpanded} onToggle={onToggle} attributeList={attributeList} />
     </BackgroundImage15>
   );
 }
@@ -1019,7 +1092,7 @@ function ContactDetailsNotesContainer({
   );
 }
 
-export function ContactInfo({ contact, onClose, isMobile = false }: ContactInfoProps) {
+export function ContactInfo({ contact, onClose, isMobile = false, attributeList }: ContactInfoProps) {
   const [isContactInfoExpanded, setIsContactInfoExpanded] = useState(true);
   const [isAttributesExpanded, setIsAttributesExpanded] = useState(true);
   const [isTagsExpanded, setIsTagsExpanded] = useState(false);
@@ -1046,6 +1119,7 @@ export function ContactInfo({ contact, onClose, isMobile = false }: ContactInfoP
           <ContactDetailsAttributesContainer 
             isExpanded={isAttributesExpanded} 
             onToggle={() => setIsAttributesExpanded(!isAttributesExpanded)} 
+            attributeList={attributeList}
           />
           <ContactDetailsPanelLineBackgroundImage />
           <ContactDetailsTagsContainer 
